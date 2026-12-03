@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TailScout — Solana Long-Tail Pool Scout</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🐕 TailScout</h1>
+  <p class="tagline">A read-only scout agent for Solana's long tail. It screens new &amp; trending pools from the
+  CoinGecko onchain API, scores their risk, and shows its reasons — every number traceable to the data.</p>
+  <p id="status" class="status">Loading…</p>
+  <button id="rescan" type="button">↻ Rescan live data</button>
+</header>
+
+<main>
+  <section id="summary" class="summary"></section>
+  <section>
+    <h2>Passed the screen (SCOUT)</h2>
+    <div id="scout" class="grid"></div>
+  </section>
+  <section>
+    <h2>Watchlist (WATCH)</h2>
+    <div id="watch" class="grid"></div>
+  </section>
+  <section>
+    <h2>Dropped (AVOID)</h2>
+    <div id="avoid" class="grid"></div>
+  </section>
+  <section class="method">
+    <h2>How the screen works</h2>
+    <p>Score starts at 100. Points come off for thin liquidity, a pool younger than a few hours, sell pressure
+    (sells &gt; 1.5× buys over 24h), an FDV many times larger than the liquidity, extreme volume turnover on a
+    thin pool, parabolic 1h pumps and 24h collapses. SCOUT ≥ 70 · WATCH 45–69 · AVOID &lt; 45.</p>
+    <p><strong>Research only — not financial advice.</strong> A SCOUT verdict means “passed this screen”, never “safe to buy”.
+    The agent is read-only: it never signs, sends or pays anything.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Data: <a href="https://www.coingecko.com/en/api">CoinGecko API</a> (onchain data, Solana network).
+  Built for the Long Tail hackathon (CoinGecko API × Superteam) — AI Agents track.
+  Agent source &amp; README: see the GitHub repository.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
