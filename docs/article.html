@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>I Built an Agent That Reads Solana's Long Tail So I Don't Have To — TailScout</title>
+<meta name="description" content="TailScout: a read-only Solana long-tail pool scout agent built on the CoinGecko onchain API for the Long Tail hackathon.">
+<style>body{font-family:Georgia,serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.7;color:#1a1a1a}h1,h2{font-family:Helvetica,Arial,sans-serif;line-height:1.25}table{border-collapse:collapse;width:100%;font-size:15px}th,td{border:1px solid #ccc;padding:8px;text-align:left}code{background:#f2f2f2;padding:2px 5px;border-radius:4px;font-size:14px}blockquote{border-left:4px solid #8dc63f;margin-left:0;padding-left:16px;color:#333}a{color:#0b6e2f}</style>
+</head><body><h1>I Built an Agent That Reads Solana's Long Tail So I Don't Have To</h1>
+<p><em>TailScout — my Long Tail hackathon build (CoinGecko API × Superteam, AI Agents track)</em></p>
+<p>Every day, thousands of new pools appear on Solana DEXes. Almost all of them are traps: a few hundred dollars of liquidity, an FDV floating on no real depth, sell pressure from the first minute. A human cannot watch that firehose. An agent can — if it is honest about what it sees.</p>
+<p>That is TailScout: a read-only research agent that pulls the newest and trending Solana pools from the CoinGecko onchain API, scores each pool's risk with a transparent rule set, and writes a short brief where <strong>every claim carries the number that triggered it</strong>. Nothing is invented. Every verdict traces back to the API payload.</p>
+<ul>
+<li>Live dashboard: https://zeinrefo-code.github.io/tailscout/</li>
+<li>Repo: https://github.com/zeinrefo-code/tailscout</li>
+<li>Demo video: https://youtu.be/u6kKQuAgg8M</li>
+</ul>
+<h2>The problem with "AI alpha" agents</h2>
+<p>Most trading agents ask you to trust a black box. In the long tail, that is exactly backwards: the pools most likely to be promoted are the ones most likely to drain you. So I designed TailScout around three rules:</p>
+<ol>
+<li><strong>Read-only, always.</strong> It never signs, sends, swaps or pays anything. It observes Solana; it does not transact on it. A research agent that can explain itself is more trustworthy than one that also moves money.</li>
+<li><strong>Every flag carries its number.</strong> Not "low liquidity" — "liquidity $1.8k, below the $2k floor". If the brief says AVOID, you can see exactly why.</li>
+<li><strong>A pass is not a promise.</strong> A SCOUT verdict means "passed this screen", never "safe to buy". The brief says so, every time.</li>
+</ol>
+<h2>How CoinGecko API powers it</h2>
+<p>CoinGecko data is not decoration here — the agent does nothing without it:</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint (CoinGecko onchain API)</th>
+<th>What TailScout does with it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /onchain/networks/solana/new_pools</code></td>
+<td>Discovers pools created minutes ago — the raw long tail</td>
+</tr>
+<tr>
+<td><code>GET /onchain/networks/solana/trending_pools</code></td>
+<td>Adds pools with surging activity right now</td>
+</tr>
+<tr>
+<td><code>GET /onchain/networks/solana/tokens/{address}/info</code></td>
+<td>Token Info incl. GT Score, folded into the risk score</td>
+</tr>
+<tr>
+<td>GeckoTerminal public API</td>
+<td>Same CoinGecko onchain dataset; fallback when the public tier rate-limits</td>
+</tr>
+</tbody>
+</table>
+<p>From each pool payload the agent reads reserve (liquidity), FDV, 24h volume, 24h buys/sells, price-change percentages and pool creation time. The scoring rules are deliberately boring and auditable:</p>
+<ul>
+<li>Liquidity below $2k / $10k / $50k → −45 / −25 / −10 (thin pools can be drained by one sell)</li>
+<li>Pool younger than 30 min / 6 h → −15 / −5 (no track record)</li>
+<li>Sells &gt; 1.5× buys over 24h → −20 (sell pressure)</li>
+<li>FDV &gt; 100× / 30× the liquidity → −20 / −10 (price resting on no depth)</li>
+<li>24h volume &gt; 20× liquidity on a thin pool → −10 (possible wash activity)</li>
+<li>Price +300% in 1h → −15 (parabolic); −80% in 24h → −15 (collapsing)</li>
+<li>GT Score &lt; 30 → −15 when Token Info is available</li>
+</ul>
+<p>Verdicts: <strong>SCOUT ≥ 70</strong> (passed the screen) · <strong>WATCH 45–69</strong> · <strong>AVOID &lt; 45</strong>.</p>
+<h2>What a real run looks like</h2>
+<p>One real run screened 30 pools: 12 SCOUT, 9 WATCH, 9 AVOID. The top of the brief read like this:</p>
+<blockquote>
+<p><strong>PQC / SOL — score 100/100</strong>
+Liquidity $98.7k · 24h volume $2.57M · buys/sells 18718/14317
+✅ Liquidity $98.7k — deep for a long-tail pool
+✅ Pool age 56.6 days — survived its first day</p>
+</blockquote>
+<p>And the traps were just as explicit — pools minutes old with four-figure liquidity and FDVs a hundred times their depth, flagged with the exact ratios. That contrast is the whole product: in one screen you see both what survived and what is bait.</p>
+<p>The same scoring runs in the browser dashboard against the live API, so anyone can open the demo and watch the long tail get screened in real time, with a snapshot fallback if the API is busy.</p>
+<h2>Building it: lessons for the next builder</h2>
+<p><strong>Start with the payload, not the model.</strong> The hardest part was not "AI" — it was deciding which fields actually predict a trap. Liquidity depth, FDV-to-liquidity ratio and buy/sell balance did most of the work. An LLM summarising garbage flags would have been worse than deterministic rules with receipts.</p>
+<p><strong>Design for rate limits on day one.</strong> The public tier works for the list endpoints, but it will throttle you. TailScout treats the GeckoTerminal public API (same CoinGecko onchain dataset) as a first-class fallback, and the dashboard falls back to the latest agent snapshot. Your demo should never die because an API got busy during judging.</p>
+<p><strong>Zero dependencies is a feature.</strong> TailScout is Python 3.10+ standard library only. <code>git clone</code>, <code>python3 -m tailscout scan --limit 30</code>, done — brief in <code>output/brief.md</code>, machine-readable JSON beside it. Judges and users both reward tools that just run.</p>
+<p><strong>Test the rules, not the vibes.</strong> The scoring engine is pure functions with unit tests for every flag and boundary. When a verdict looks wrong, I can point at the exact rule and number — and so can anyone auditing the agent.</p>
+<p><strong>Say what your agent won't do.</strong> "Read-only, not financial advice, a pass is not a promise" is printed in the README, the brief and the dashboard. In a market full of agents promising alpha, restraint is differentiation.</p>
+<h2>What's next</h2>
+<p>Longer memory: track pools across runs so "survived its first day" becomes "survived its first week, liquidity trend up/down". Holder distribution and deployer history from Token Info would sharpen the trap detection further. And a scheduled brief — the agent already writes one; it just needs a clock.</p>
+<p>If you are building on CoinGecko's onchain data: start with <code>new_pools</code>, respect the rate limits, show your numbers, and let the agent say "avoid" as loudly as it says "look closer". The long tail rewards honesty.</p>
+<hr />
+<p><em>TailScout was built for the Long Tail hackathon (CoinGecko API × Superteam), AI Agents track. Research only — not financial advice.</em></p></body></html>
